@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pageant Simulator</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#14215c;color:#fff;text-align:center;padding:16px}
+h1{font:600 clamp(28px,6vw,48px) Georgia,serif;color:#f2d27a;margin:8px}
+button{font:inherit;padding:10px 20px;margin:4px;border:0;border-radius:4px;background:#f2d27a;color:#14215c;cursor:pointer}
+button.alt{background:transparent;color:#fff;border:1px solid #8d9ad6}
+ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;max-width:1000px;margin:20px auto}
+li{background:#fff;color:#14215c;padding:8px;border-radius:80px 80px 4px 4px}
+img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:72px 72px 0 0}
+select{width:100%}small{display:block}
+</style>
+<h1 id="t"></h1><div id="bar"></div><ul id="list"></ul>
+<script src="data.js"></script><script>
+const R={status:{"Front runner":[8,10],"Contender":[7,9],"Dark horse":[6,8],"Unnoticed":[5,7],"Clapper":[3,5]}};
+const styles={ // [walk, body, gown walk, gown, personality, beauty]
+"Front runner":[[8,10],[8,10],[7,10],[7,10],[8,10],[8,10]],
+"Contender":[[7,10],[7,10],[8,10],[6,10],[7,10],[7,10]],
+"Dark horse":[[6,8],[7,9],[7.5,10],[7,9],[6,9.5],[6,9.5]],
+"Unnoticed":[[5,7],[5,7],[5,7],[5,8.5],[5,8],[5,7.5]],
+"Clapper":[[3,5],[3,5],[3,5],[3,5],[3,5],[3,5]]};
+const roll=([a,b])=>a+Math.random()*(b-a), avg=(...n)=>n.reduce((a,b)=>a+b)/n.length;
+const KEY="pageant-v1";let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+S=S||{stage:0,status:{},in:DATA.map((_,i)=>i),score:{}};
+const stat=i=>S.status[i]||DATA[i].status;
+const skill=(i,k)=>roll(styles[stat(i)][k]);
+const stages=[
+["Meet the delegates","Start coverage",null],
+["Coverage results","Hold preliminaries"],
+["Preliminaries done","Announce Top 15"],
+["Top 15","Swimsuit: pick Top 10"],
+["Top 10","Evening gown: pick Top 5"],
+["Top 5","Q&A: pick Top 3"],
+["Top 3","Final question: crown the winner"],
+["Your new queen","Start a new season"]];
+function cut(n,fn){S.in.forEach(i=>S.score[i]=fn(i));S.in.sort((a,b)=>S.score[b]-S.score[a]);S.in=S.in.slice(0,n)}
+function next(){
+ const s=S.stage;
+ if(s==0){S.cov={};DATA.forEach((_,i)=>S.cov[i]=roll(R.status[stat(i)]));
+  for(let d=0;d<3;d++)[...DATA.keys()].sort(()=>Math.random()-.5).slice(0,30).forEach(i=>S.cov[i]+=roll([-.8,.8]));S.score={...S.cov}}
+ if(s==1)S.in.forEach(i=>{const by=skill(i,5),g=skill(i,3),x=g>8?roll([1,2]):g>6.5?roll([0,1]):roll([-1,1]);
+  const sw=avg(skill(i,0),skill(i,1),by),eg=avg(skill(i,2),g+x,by);S.score[i]=avg(S.cov[i],avg(sw,eg,skill(i,4),by))});
+ if(s==2){S.in.sort((a,b)=>S.score[b]-S.score[a]);S.in=S.in.slice(0,15)}
+ if(s==3)cut(10,i=>avg(skill(i,0),skill(i,1),skill(i,5)));
+ if(s==4)cut(5,i=>avg(skill(i,2),skill(i,3),skill(i,5)));
+ if(s==5)cut(3,i=>skill(i,4));
+ if(s==6)cut(3,i=>avg(skill(i,4),skill(i,5)));
+ S.stage++; if(s==7)reset(); save();draw()}
+function reset(){S={stage:0,status:S.status,in:DATA.map((_,i)=>i),score:{}}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function draw(){
+ const s=S.stage;t.textContent=stages[s][0];
+ bar.innerHTML=`<button onclick="next()">${stages[s][1]}</button>${s?'<button class="alt" onclick="reset();save();draw()">Restart</button>':''}`;
+ let ids=[...S.in];if(s==1||s==2)ids.sort((a,b)=>S.score[b]-S.score[a]);
+ if(s>2&&s<7)ids.sort(()=>Math.random()-.5);
+ list.innerHTML=ids.map((i,n)=>{const d=DATA[i];return `<li>${d.photo?`<img src="${d.photo}" alt="" loading="lazy">`:''}<b>${s==7?["Winner","1st runner-up","2nd runner-up"][n]+"<br>":""}${d.country}</b><small>${d.name}</small>${s==0?`<select aria-label="Status of ${d.country}" onchange="S.status[${i}]=this.value;save()">${Object.keys(styles).map(k=>`<option ${k==stat(i)?'selected':''}>${k}</option>`).join('')}</select>`:s<3?`<small>${S.score[i].toFixed(3)}</small>`:''}</li>`}).join('')}
+draw();
+</script></html>
