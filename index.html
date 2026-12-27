@@ -7,11 +7,16 @@ button.alt{background:transparent;color:#fff;border:1px solid #8d9ad6}
 ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;max-width:1000px;margin:20px auto}
 li{background:#fff;color:#14215c;padding:8px;border-radius:80px 80px 4px 4px}
 img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:72px 72px 0 0}
-select{width:100%}small{display:block}
+select{width:100%}
+li{cursor:pointer;border:4px solid transparent}li.on{border-color:#f2d27a;background:#fff3c4}
+#bar{position:sticky;top:0;background:#14215c;padding:8px;z-index:1}
+button:disabled{opacity:.4}
+#show{position:fixed;inset:0;background:#0d1643;overflow:auto;padding:16px;z-index:2}#show[hidden]{display:none}
+#show li{animation:in .5s}@keyframes in{from{opacity:0;transform:scale(.7)}}small{display:block}
+.card{max-width:340px;margin:12px auto;background:#fff;color:#14215c;padding:12px;border-radius:180px 180px 8px 8px;animation:in .4s}.card img{border-radius:170px 170px 0 0}@keyframes in{from{opacity:0}}
 </style>
-<h1 id="t"></h1><div id="bar"></div><ul id="list"></ul>
-<script src="data.js"></script><script>
-const R={status:{"Front runner":[8,10],"Contender":[7,9],"Dark horse":[6,8],"Unnoticed":[5,7],"Clapper":[3,5]}};
+<div id="app"></div>
+<script src="data.js"></script><script src="reviews.js"></script><script>
 const styles={ // [walk, body, gown walk, gown, personality, beauty]
 "Front runner":[[8,10],[8,10],[7,10],[7,10],[8,10],[8,10]],
 "Contender":[[7,10],[7,10],[8,10],[6,10],[7,10],[7,10]],
@@ -19,39 +24,47 @@ const styles={ // [walk, body, gown walk, gown, personality, beauty]
 "Unnoticed":[[5,7],[5,7],[5,7],[5,8.5],[5,8],[5,7.5]],
 "Clapper":[[3,5],[3,5],[3,5],[3,5],[3,5],[3,5]]};
 const roll=([a,b])=>a+Math.random()*(b-a), avg=(...n)=>n.reduce((a,b)=>a+b)/n.length;
-const KEY="pageant-v1";let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-S=S||{stage:0,status:{},in:DATA.map((_,i)=>i),score:{}};
-const stat=i=>S.status[i]||DATA[i].status;
-const skill=(i,k)=>roll(styles[stat(i)][k]);
-const stages=[
-["Meet the delegates","Start coverage",null],
-["Coverage results","Hold preliminaries"],
-["Preliminaries done","Announce Top 15"],
-["Top 15","Swimsuit: pick Top 10"],
-["Top 10","Evening gown: pick Top 5"],
-["Top 5","Q&A: pick Top 3"],
-["Top 3","Final question: crown the winner"],
-["Your new queen","Start a new season"]];
-function cut(n,fn){S.in.forEach(i=>S.score[i]=fn(i));S.in.sort((a,b)=>S.score[b]-S.score[a]);S.in=S.in.slice(0,n)}
-function next(){
- const s=S.stage;
- if(s==0){S.cov={};DATA.forEach((_,i)=>S.cov[i]=roll(R.status[stat(i)]));
-  for(let d=0;d<3;d++)[...DATA.keys()].sort(()=>Math.random()-.5).slice(0,30).forEach(i=>S.cov[i]+=roll([-.8,.8]));S.score={...S.cov}}
- if(s==1)S.in.forEach(i=>{const by=skill(i,5),g=skill(i,3),x=g>8?roll([1,2]):g>6.5?roll([0,1]):roll([-1,1]);
-  const sw=avg(skill(i,0),skill(i,1),by),eg=avg(skill(i,2),g+x,by);S.score[i]=avg(S.cov[i],avg(sw,eg,skill(i,4),by))});
- if(s==2){S.in.sort((a,b)=>S.score[b]-S.score[a]);S.in=S.in.slice(0,15)}
- if(s==3)cut(10,i=>avg(skill(i,0),skill(i,1),skill(i,5)));
- if(s==4)cut(5,i=>avg(skill(i,2),skill(i,3),skill(i,5)));
- if(s==5)cut(3,i=>skill(i,4));
- if(s==6)cut(3,i=>avg(skill(i,4),skill(i,5)));
- S.stage++; if(s==7)reset(); save();draw()}
-function reset(){S={stage:0,status:S.status,in:DATA.map((_,i)=>i),score:{}}}
+
+const BASE={"Front runner":[8,10],"Contender":[7,9],"Dark horse":[6,8],"Unnoticed":[5,7],"Clapper":[3,5]};
+const KEY="pageant-v3",any=a=>a[Math.random()*a.length|0],mix=a=>[...a].sort(()=>Math.random()-.5);
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+S=S||fresh({});
+function fresh(status){return{step:-1,k:0,status,in:DATA.map((_,i)=>i),cov:{},score:{},slides:[],title:""}}
+const stat=i=>S.status[i]||DATA[i].status, skill=(i,k)=>roll(styles[stat(i)][k]);
+const best=(o,ids)=>[...ids].sort((a,b)=>o[b]-o[a]);
+const line=(bank,v)=>{const m=bank.filter(r=>v>=r[1]&&v<=r[2]);return any(m.length?m:bank)[0]};
+const say=(text,i)=>text.replace(/\bX\b/g,DATA[i].country);
+const slide=(i,text,label)=>({i,text:text?say(text,i):"",label:label||""});
+const day=d=>mix(S.in).slice(0,REV.days[d].length).map((i,n)=>{const r=REV.days[d][n];S.cov[i]+=r[1];return slide(i,r[0])});
+const favs=()=>best(S.cov,S.in).slice(0,10).map((i,n)=>slide(i,"","Favorite #"+(n+1))).reverse();
+function perform(bank,k,extra){return mix(S.in).map(i=>{const v=avg(skill(i,k),skill(i,5));S.score[i]=v;return slide(i,(extra?extra(i):"")+line(REV[bank],v))})}
+function announce(n){S.in=best(S.score,S.in).slice(0,n);return mix(S.in).map((i,k)=>slide(i,"",`Top ${n}: ${k+1} of ${n}`))}
+const STEPS=[
+["Day 1: Arrivals",()=>{DATA.forEach((_,i)=>S.cov[i]=roll(BASE[stat(i)]));return day(0)}],
+["Early favorites",favs],
+["Day 2: Activities",()=>day(1)],
+["Day 3: Rehearsals and interview",()=>day(2)],
+["Favorites before prelims",favs],
+["Preliminary competition",()=>{S.in.forEach(i=>{const by=skill(i,5);S.score[i]=avg(S.cov[i],avg(avg(skill(i,0),skill(i,1),by),avg(skill(i,2),skill(i,3),by),skill(i,4),by))});
+ return best(S.score,S.in).slice(0,15).map(i=>slide(i,line(REV.gown,S.score[i]),"Prelim standout")).sort(()=>Math.random()-.5)}],
+["Final favorites",()=>{Object.assign(S.cov,S.score);return favs()}],
+["Announcing the Top 15",()=>announce(15)],
+["Swimsuit competition",()=>perform("swim",0)],
+["Announcing the Top 10",()=>announce(10)],
+["Evening gown competition",()=>perform("gown",3)],
+["Announcing the Top 5",()=>announce(5)],
+["Questions and answers",()=>perform("qa",4,()=>`Question: ${any(REV.questions)} \u2014 `)],
+["Announcing the Top 3",()=>announce(3)],
+["Final question",()=>{const q=any(REV.questions);return perform("final",4,()=>`Question: ${q} \u2014 `)}],
+["Crowning moment",()=>{S.in=best(S.score,S.in);return[2,1,0].map(n=>slide(S.in[n],"",["Your new queen","1st runner-up","2nd runner-up"][n]))}]];
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function go(){if(S.step<0||++S.k>=S.slides.length){if(S.step==STEPS.length-1){S=fresh(S.status)}else{S.step++;S.k=0;[S.title,]=STEPS[S.step];S.slides=STEPS[S.step][1]()}}save();draw()}
+function skip(){S.k=S.slides.length-1;go()}
+function restart(){S=fresh(S.status);save();draw()}
 function draw(){
- const s=S.stage;t.textContent=stages[s][0];
- bar.innerHTML=`<button onclick="next()">${stages[s][1]}</button>${s?'<button class="alt" onclick="reset();save();draw()">Restart</button>':''}`;
- let ids=[...S.in];if(s==1||s==2)ids.sort((a,b)=>S.score[b]-S.score[a]);
- if(s>2&&s<7)ids.sort(()=>Math.random()-.5);
- list.innerHTML=ids.map((i,n)=>{const d=DATA[i];return `<li>${d.photo?`<img src="${d.photo}" alt="" loading="lazy">`:''}<b>${s==7?["Winner","1st runner-up","2nd runner-up"][n]+"<br>":""}${d.country}</b><small>${d.name}</small>${s==0?`<select aria-label="Status of ${d.country}" onchange="S.status[${i}]=this.value;save()">${Object.keys(styles).map(k=>`<option ${k==stat(i)?'selected':''}>${k}</option>`).join('')}</select>`:s<3?`<small>${S.score[i].toFixed(3)}</small>`:''}</li>`}).join('')}
+ if(S.step<0){app.innerHTML=`<h1>Meet the delegates</h1><div id="bar"><button onclick="go()">Start the pageant</button></div><ul>${DATA.map((d,i)=>`<li>${d.photo?`<img src="${d.photo}" alt="" loading="lazy">`:''}<b>${d.country}</b><small>${d.name}</small><select onchange="S.status[${i}]=this.value;save()">${Object.keys(styles).map(k=>`<option ${k==stat(i)?'selected':''}>${k}</option>`).join('')}</select></li>`).join('')}</ul>`;return}
+ const c=S.slides[S.k],d=DATA[c.i],last=S.k==S.slides.length-1;
+ app.innerHTML=`<h1>${S.title}</h1><div class="card">${d.photo?`<img src="${d.photo}" alt="">`:''}<h2>${c.label?c.label+"<br>":""}${d.country}</h2><p>${d.name}</p><p>${c.text}</p></div>
+ <button onclick="go()">${!last?'Next':S.step==STEPS.length-1?'New season':'Continue to '+STEPS[S.step+1][0]}</button><div><button class="alt" onclick="skip()">Skip this part</button><button class="alt" onclick="restart()">Restart</button></div><small>${S.k+1} of ${S.slides.length}</small>`}
 draw();
 </script></html>
