@@ -14,6 +14,11 @@ button:disabled{opacity:.4}
 #show{position:fixed;inset:0;background:#0d1643;overflow:auto;padding:16px;z-index:2}#show[hidden]{display:none}
 #show li{animation:in .5s}@keyframes in{from{opacity:0;transform:scale(.7)}}small{display:block}
 .card{max-width:340px;margin:12px auto;background:#fff;color:#14215c;padding:12px;border-radius:180px 180px 8px 8px;animation:in .4s}.card img{border-radius:170px 170px 0 0}@keyframes in{from{opacity:0}}
+input{font:inherit;width:100%;box-sizing:border-box}label{display:block;text-align:left;margin:6px 0}.card select,.card input{margin-top:2px;border:1px solid #8d9ad6}.card button{background:#14215c;color:#fff}
+.wrap{overflow-x:auto;max-height:75vh}table{margin:auto;border-collapse:collapse;background:#fff;color:#14215c;font-size:14px}td,th{border:1px solid #c5cbea;padding:6px 10px;white-space:nowrap}th{position:sticky;top:0;background:#f2d27a}td:first-child{position:sticky;left:0;background:#fff;text-align:left}
+.W{background:#f2c230;font-weight:700}.R{background:#d9dce6}.Y{background:#bfe6c6}
+.prog{height:6px;background:#f2d27a;margin:0 auto 8px;max-width:400px;transition:width .3s}
+.win{box-shadow:0 0 50px 12px #f2c230}.fall{position:fixed;top:-40px;font-size:24px;pointer-events:none;animation:fall 3s linear forwards}@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
 </style>
 <div id="app"></div>
 <script src="data.js"></script><script src="reviews.js"></script><script>
@@ -26,11 +31,30 @@ const styles={ // [walk, body, gown walk, gown, personality, beauty]
 const roll=([a,b])=>a+Math.random()*(b-a), avg=(...n)=>n.reduce((a,b)=>a+b)/n.length;
 
 const BASE={"Front runner":[8,10],"Contender":[7,9],"Dark horse":[6,8],"Unnoticed":[5,7],"Clapper":[3,5]};
-const KEY="pageant-v3",any=a=>a[Math.random()*a.length|0],mix=a=>[...a].sort(()=>Math.random()-.5);
+const KEY="pageant-v4",any=a=>a[Math.random()*a.length|0],mix=a=>[...a].sort(()=>Math.random()-.5);
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 S=S||fresh({});
 function fresh(status){return{step:-1,k:0,status,in:DATA.map((_,i)=>i),cov:{},score:{},slides:[],title:""}}
-const stat=i=>S.status[i]||DATA[i].status, skill=(i,k)=>roll(styles[stat(i)][k]);
+const EK="pageant-edits",STATS=["Swimsuit walk","Body","Gown walk","Gown","Personality","Beauty"];
+let ED={};try{ED=JSON.parse(localStorage.getItem(EK))||{}}catch(e){}
+for(const i in ED)Object.assign(DATA[i]||{},ED[i]);
+const stat=i=>DATA[i].status;
+const skill=(i,k)=>{const v=(DATA[i].stats||[])[k];return v?roll([Math.max(1,v-.75),Math.min(10,+v+.75)]):roll(styles[stat(i)][k])};
+function change(i,key,val){DATA[i][key]=val;ED[i]={...ED[i],[key]:val};try{localStorage.setItem(EK,JSON.stringify(ED))}catch(e){alert("Puno na ang storage ng browser, kaya hindi na-save ang pagbabagong ito.")}}
+function setStat(i,k,v){const s=[...(DATA[i].stats||[])];s[k]=v?Math.min(10,Math.max(1,+v)):null;change(i,"stats",s)}
+function upload(i,file){if(!file)return;const im=new Image();im.onload=()=>{const c=document.createElement("canvas");c.width=300;c.height=400;
+ const r=Math.max(300/im.width,400/im.height),w=im.width*r,h=im.height*r;c.getContext("2d").drawImage(im,(300-w)/2,(400-h)/2,w,h);
+ change(i,"photo",c.toDataURL("image/jpeg",.8));URL.revokeObjectURL(im.src);edit(i)};im.src=URL.createObjectURL(file)}
+const esc=t=>String(t).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+function edit(i){const d=DATA[i];app.innerHTML=`<h1>Edit contestant</h1><div class="card">${d.photo?`<img src="${d.photo}" alt="">`:''}
+<label>Upload photo<input type="file" accept="image/*" onchange="upload(${i},this.files[0])"></label>
+<label>Name<input value="${esc(d.name)}" onchange="change(${i},'name',this.value)"></label>
+<label>Country<input value="${esc(d.country)}" onchange="change(${i},'country',this.value)"></label>
+<label>Status<select onchange="change(${i},'status',this.value)">${Object.keys(styles).map(k=>`<option ${k==d.status?'selected':''}>${k}</option>`).join('')}</select></label>
+<p>Stats from 1 to 10. Leave blank to follow the status.</p>
+${STATS.map((n,k)=>`<label>${n}<input type="number" min="1" max="10" step="0.5" value="${(d.stats||[])[k]||''}" onchange="setStat(${i},${k},this.value)"></label>`).join('')}
+<button onclick="draw()">Done</button></div>`;scrollTo(0,0)}
+const tile=(i,label)=>`<li>${DATA[i].photo?`<img src="${DATA[i].photo}" alt="" loading="lazy">`:''}<b>${label?label+"<br>":""}${DATA[i].country}</b><small>${DATA[i].name}</small></li>`;
 const best=(o,ids)=>[...ids].sort((a,b)=>o[b]-o[a]);
 const line=(bank,v)=>{const m=bank.filter(r=>v>=r[1]&&v<=r[2]);return any(m.length?m:bank)[0]};
 const say=(text,i)=>text.replace(/\bX\b/g,DATA[i].country);
@@ -38,7 +62,7 @@ const slide=(i,text,label)=>({i,text:text?say(text,i):"",label:label||""});
 const day=d=>mix(S.in).slice(0,REV.days[d].length).map((i,n)=>{const r=REV.days[d][n];S.cov[i]+=r[1];return slide(i,r[0])});
 const favs=()=>best(S.cov,S.in).slice(0,10).map((i,n)=>slide(i,"","Favorite #"+(n+1))).reverse();
 function perform(bank,k,extra){return mix(S.in).map(i=>{const v=avg(skill(i,k),skill(i,5));S.score[i]=v;return slide(i,(extra?extra(i):"")+line(REV[bank],v))})}
-function announce(n){S.in=best(S.score,S.in).slice(0,n);return mix(S.in).map((i,k)=>slide(i,"",`Top ${n}: ${k+1} of ${n}`))}
+function announce(n){S.in=best(S.score,S.in).slice(0,n);(S.tops=S.tops||{})[n]=[...S.in];return[...mix(S.in).map((i,k)=>slide(i,"",`Top ${n}: ${k+1} of ${n}`)),{title:`Top ${n} placements`,groups:[[`Top ${n}`,[...S.in]]]}]}
 const STEPS=[
 ["Day 1: Arrivals",()=>{DATA.forEach((_,i)=>S.cov[i]=roll(BASE[stat(i)]));return day(0)}],
 ["Early favorites",favs],
@@ -56,15 +80,32 @@ const STEPS=[
 ["Questions and answers",()=>perform("qa",4,()=>`Question: ${any(REV.questions)} \u2014 `)],
 ["Announcing the Top 3",()=>announce(3)],
 ["Final question",()=>{const q=any(REV.questions);return perform("final",4,()=>`Question: ${q} \u2014 `)}],
-["Crowning moment",()=>{S.in=best(S.score,S.in);return[2,1,0].map(n=>slide(S.in[n],"",["Your new queen","1st runner-up","2nd runner-up"][n]))}]];
+["Crowning moment",()=>{S.in=best(S.score,S.in);const [a,b,c]=S.in,T=S.tops;return[...[2,1,0].map(n=>slide(S.in[n],"",["Your new queen","1st runner-up","2nd runner-up"][n])),
+ {title:"Final placements",groups:[["Winner",[a]],["1st runner-up",[b]],["2nd runner-up",[c]],["Top 5",T[5].filter(i=>!S.in.includes(i))],["Top 10",T[10].filter(i=>!T[5].includes(i))],["Top 15",T[15].filter(i=>!T[10].includes(i))]]}]}]];
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-function go(){if(S.step<0||++S.k>=S.slides.length){if(S.step==STEPS.length-1){S=fresh(S.status)}else{S.step++;S.k=0;[S.title,]=STEPS[S.step];S.slides=STEPS[S.step][1]()}}save();draw()}
+function record(){if(S.step==1||S.step==6){(S.fav=S.fav||{})[S.step]=S.slides.map(s=>s.i)}}
+function go(){if(S.step<0||++S.k>=S.slides.length){if(S.step==STEPS.length-1){S=fresh(S.status)}else{S.step++;S.k=0;[S.title,]=STEPS[S.step];S.slides=STEPS[S.step][1]();record()}}save();draw()}
 function skip(){S.k=S.slides.length-1;go()}
 function restart(){S=fresh(S.status);save();draw()}
+const done=s=>S.step>s||(S.step==s&&S.k==S.slides.length-1);
+function summary(){
+ const fav=ids=>i=>ids.includes(i)?['Y','Favorite']:['',''];
+ const cols=[];
+ if(done(1))cols.push(['Early favorites',fav(S.fav[1])]);
+ if(done(6))cols.push(['Final favorites',fav(S.fav[6])]);
+ [[15,7],[10,9],[5,11],[3,13]].forEach(([n,s])=>{if(done(s))cols.push([`Top ${n}`,i=>S.tops[n].includes(i)?['Y','In']:['','']])});
+ if(done(15))cols.push(['Result',i=>{const p=S.in.indexOf(i);if(p==0)return['W','Winner'];if(p>0)return['R',['','1st runner-up','2nd runner-up'][p]];const t=[5,10,15].find(n=>S.tops[n].includes(i));return t?['',`Top ${t}`]:['','']}]);
+ const rank=i=>cols.reduce((a,[,f])=>a+(f(i)[0]?1:0),0)+(done(15)&&S.in.includes(i)?20-S.in.indexOf(i):0);
+ app.innerHTML=`<h1>Placement summary</h1><button onclick="draw()">Back to the show</button>${cols.length?`<div class="wrap"><table><tr><th>Delegate</th>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr>${[...DATA.keys()].sort((a,b)=>rank(b)-rank(a)).map(i=>`<tr><td>${DATA[i].country}</td>${cols.map(([,f])=>{const[k,t]=f(i);return`<td class="${k}">${t}</td>`}).join('')}</tr>`).join('')}</table></div>`:'<p>No placements yet. Keep watching the show.</p>'}`;scrollTo(0,0)}
+function party(){for(let n=0;n<60;n++){const e=document.createElement('span');e.className='fall';e.textContent=['👑','✨','🎉','🌸'][n%4];e.style.left=Math.random()*100+'vw';e.style.animationDelay=Math.random()*2+'s';document.body.append(e);setTimeout(()=>e.remove(),5500)}}
+document.addEventListener('keydown',e=>{if(e.key=='ArrowRight'&&S.step>=0)go()});
 function draw(){
- if(S.step<0){app.innerHTML=`<h1>Meet the delegates</h1><div id="bar"><button onclick="go()">Start the pageant</button></div><ul>${DATA.map((d,i)=>`<li>${d.photo?`<img src="${d.photo}" alt="" loading="lazy">`:''}<b>${d.country}</b><small>${d.name}</small><select onchange="S.status[${i}]=this.value;save()">${Object.keys(styles).map(k=>`<option ${k==stat(i)?'selected':''}>${k}</option>`).join('')}</select></li>`).join('')}</ul>`;return}
+ if(S.step<0){app.innerHTML=`<h1>Meet the delegates</h1><div id="bar"><button onclick="go()">Start the pageant</button></div><ul>${DATA.map((d,i)=>`<li>${d.photo?`<img src="${d.photo}" alt="" loading="lazy">`:''}<b>${d.country}</b><small>${d.name}</small><small>${stat(i)}</small><button onclick="edit(${i})">Edit</button></li>`).join('')}</ul>`;return}
  const c=S.slides[S.k],d=DATA[c.i],last=S.k==S.slides.length-1;
- app.innerHTML=`<h1>${S.title}</h1><div class="card">${d.photo?`<img src="${d.photo}" alt="">`:''}<h2>${c.label?c.label+"<br>":""}${d.country}</h2><p>${d.name}</p><p>${c.text}</p></div>
- <button onclick="go()">${!last?'Next':S.step==STEPS.length-1?'New season':'Continue to '+STEPS[S.step+1][0]}</button><div><button class="alt" onclick="skip()">Skip this part</button><button class="alt" onclick="restart()">Restart</button></div><small>${S.k+1} of ${S.slides.length}</small>`}
+ const nav=`<button onclick="go()">${!last?'Next':S.step==STEPS.length-1?'New season':'Continue to '+STEPS[S.step+1][0]}</button>`;
+ const extra=`<div><button class="alt" onclick="summary()">Placement summary</button></div>`;
+ if(c.groups){app.innerHTML=extra+`<h1>${c.title}</h1>${c.groups.map(([g,ids])=>`<h2>${g}</h2><ul>${ids.map(i=>tile(i)).join('')}</ul>`).join('')}${nav}`;scrollTo(0,0);return}
+ app.innerHTML=`<div class="prog" style="width:${(S.step+(S.k+1)/S.slides.length)/STEPS.length*100}%"></div><h1>${S.title}</h1><div class="card ${c.label=='Your new queen'?'win':''}">${d.photo?`<img src="${d.photo}" alt="">`:''}<h2>${c.label?c.label+"<br>":""}${d.country}</h2><p>${d.name}</p><p>${c.text}</p></div>
+ <button onclick="go()">${!last?'Next':S.step==STEPS.length-1?'New season':'Continue to '+STEPS[S.step+1][0]}</button><div><button class="alt" onclick="skip()">Skip this part</button><button class="alt" onclick="restart()">Restart</button></div><small>${S.k+1} of ${S.slides.length}</small>${extra}`;if(c.label=='Your new queen')party()}
 draw();
 </script></html>
