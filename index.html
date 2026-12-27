@@ -23,8 +23,11 @@ input{font:inherit;width:100%;box-sizing:border-box}label{display:block;text-ali
 .face{width:96px}.face img,.face i{display:block;width:88px;height:88px;aspect-ratio:1;border-radius:50%;object-fit:cover;object-position:top;border:2px solid #fff;margin:0 auto 6px;box-shadow:0 0 14px #f2d27a}
 .out{opacity:.45}.out img{filter:grayscale(1);box-shadow:none}
 .feed{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:14px}.feed .card{width:240px;margin:0;border-radius:130px 130px 8px 8px}.feed .card img{border-radius:120px 120px 0 0}
+.sus img{animation:un 2s both}.sus h2,.sus p{animation:txt 2s both}
+@keyframes un{0%,55%{filter:brightness(0) blur(8px)}}@keyframes txt{0%,60%{opacity:0}}
+#auto{position:fixed;right:10px;bottom:10px;z-index:3}
 </style>
-<div id="app"></div>
+<div id="app"></div><button id="auto" onclick="toggle()" hidden>Pause</button>
 <script src="data.js"></script><script src="reviews.js"></script><script>
 const styles={ // [walk, body, gown walk, gown, personality, beauty]
 "Front runner":[[8,10],[8,10],[7,10],[7,10],[8,10],[8,10]],
@@ -35,12 +38,13 @@ const styles={ // [walk, body, gown walk, gown, personality, beauty]
 const roll=([a,b])=>a+Math.random()*(b-a), avg=(...n)=>n.reduce((a,b)=>a+b)/n.length;
 
 const BASE={"Front runner":[8,10],"Contender":[7,9],"Dark horse":[6,8],"Unnoticed":[5,7],"Clapper":[3,5]};
-const KEY="pageant-v7",any=a=>a[Math.random()*a.length|0],mix=a=>[...a].sort(()=>Math.random()-.5);
+const KEY="pageant-v8",any=a=>a[Math.random()*a.length|0],mix=a=>[...a].sort(()=>Math.random()-.5);
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 S=S||fresh({});
 function fresh(status){return{step:-1,k:0,status,in:DATA.map((_,i)=>i),cov:{},score:{},slides:[],title:""}}
 const EK="pageant-edits",STATS=["Swimsuit walk","Body","Gown walk","Gown","Personality","Beauty"];
 let ED={};try{ED=JSON.parse(localStorage.getItem(EK))||{}}catch(e){}
+const FIX={"Aniska Tonge": "photos/US-Virgin-Islands.jpg", "Sthefany Gutiérrez": "photos/Venezuela.jpg", "H'Hen Niê": "photos/Vietnam.jpg", "Melba Shakabozha": "photos/Zambia.jpg"};DATA.forEach(d=>{if(d.photo=="photos/None.jpg"&&FIX[d.name])d.photo=FIX[d.name]});
 for(const i in ED)Object.assign(DATA[i]||{},ED[i]);
 const stat=i=>DATA[i].status;
 const skill=(i,k)=>{const v=(DATA[i].stats||[])[k];return v?roll([Math.max(1,v-.75),Math.min(10,+v+.75)]):roll(styles[stat(i)][k])};
@@ -51,7 +55,7 @@ function upload(i,file){if(!file)return;const im=new Image();im.onload=()=>{cons
  change(i,"photo",c.toDataURL("image/jpeg",.8));URL.revokeObjectURL(im.src);edit(i)};im.src=URL.createObjectURL(file)}
 const rnd=i=>change(i,"stats",STATS.map(()=>Math.round(8+Math.random()*12)/2));
 const rndAll=v=>{DATA.forEach((_,i)=>v?rnd(i):change(i,"stats",[]));draw()};
-const pts=i=>{const v=(S.step<5?S.cov:S.score)[i];return v==null?"":"Score: "+v.toFixed(3)};
+const pts=i=>{const v=(S.step<5?S.cov:S.score)[i];return v==null||!(ANN.includes(S.step)||S.step==15)?"":"Score: "+v.toFixed(3)};
 const esc=t=>String(t).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
 function edit(i){const d=DATA[i];app.innerHTML=`<h1>Edit contestant</h1><div class="card">${d.photo?`<img src="${d.photo}" alt="">`:''}
 <label>Upload photo<input type="file" accept="image/*" onchange="upload(${i},this.files[0])"></label>
@@ -96,7 +100,7 @@ function go(){const y=S.step;setTimeout(()=>S.step!=y&&scrollTo(0,0),0);if(S.ste
 function skip(){S.k=S.slides.length-1;go()}
 function restart(){S=fresh(S.status);save();draw()}
 const done=s=>S.step>s||(S.step==s&&S.k==S.slides.length-1);
-function summary(){
+function summary(){stop();
  const fav=ids=>i=>ids.includes(i)?['Y','Favorite']:['',''];
  const cols=[];
  if(done(1))cols.push(['Early favorites',fav(S.fav[1])]);
@@ -110,19 +114,27 @@ document.addEventListener('keydown',e=>{if(e.key=='ArrowRight'&&S.step>=0)go()})
 const ord=n=>n+(n%100>10&&n%100<14?"th":["th","st","nd","rd"][n%10]||"th");
 const face=(i,label,cls)=>`<div class="face ${cls||''}">${DATA[i].photo?`<img src="${DATA[i].photo}" alt="" loading="lazy">`:'<i></i>'}<b>${DATA[i].country}</b><small>${label||''}</small><small>${pts(i)}</small></div>`;
 function standings(){const s=S.step,o=s<5?S.cov:S.score,r=best(o,S.in),n=s<7?10:Math.min(5,r.length);
- const g=[["Top favorites",r.slice(0,n),r.slice(0,n).map((_,k)=>ord(k+1))]];
+ const g=[s>6?["Buzzing favorites",mix(r.slice(0,n))]:["Top favorites",r.slice(0,n),r.slice(0,n).map((_,k)=>ord(k+1))]];
  if(s>6)g.push(["Also remaining",mix(r.slice(n))]);return{title:S.title+": status",groups:g.filter(x=>x[1].length)}}
-function draw(){
+let AUTO=true,TM,IV;
+function stop(){clearTimeout(TM);clearInterval(IV)}
+function play(){stop();const b=document.getElementById&&document.getElementById("auto");if(b){b.hidden=S.step<0;b.textContent=AUTO?"Pause":"Autoplay"}
+ if(!AUTO||S.step<0||(S.step==15&&S.k==S.slides.length-1))return;
+ if(!S.slides[S.k].groups&&(ANN.includes(S.step)||S.step==15)){TM=setTimeout(go,S.step==15?6000:3500);return}
+ let wait=0;IV=setInterval(()=>{if(innerHeight+scrollY<document.body.scrollHeight-4){scrollBy(0,2);wait=0}else if(++wait>150)go()},30)}
+function toggle(){AUTO=!AUTO;play()}
+function draw(){render();play()}
+function render(){
  if(S.step<0){app.innerHTML=`<h1>Meet the delegates</h1><div id="bar"><button onclick="go()">Start the pageant</button><button class="alt" onclick="rndAll(true)">Randomize all stats</button><button class="alt" onclick="rndAll(false)">Clear all stats</button></div><ul>${DATA.map((d,i)=>`<li>${d.photo?`<img src="${d.photo}" alt="" loading="lazy">`:''}<b>${d.country}</b><small>${d.name}</small><small>${stat(i)}</small><button onclick="edit(${i})">Edit</button></li>`).join('')}</ul>`;return}
  const c=S.slides[S.k],d=DATA[c.i],last=S.k==S.slides.length-1;
  const nav=`<button onclick="go()">${!last?'Next':S.step==STEPS.length-1?'New season':'Continue to '+STEPS[S.step+1][0]}</button>`;
  if(S.step<15&&!(ANN.includes(S.step)&&S.k<S.slides.length-1)){const g=S.slides[S.k],cards=/^Announcing/.test(S.title)?[]:S.slides.slice(0,-1);
   app.innerHTML=`<div class="prog" style="width:${(S.step+1)/STEPS.length*100}%"></div><h1>${S.title}</h1><button class="alt" onclick="summary()">Placement summary</button><button class="alt" onclick="restart()">Restart</button>
-  <div class="feed">${cards.map(x=>{const p=DATA[x.i];return`<div class="card">${p.photo?`<img src="${p.photo}" alt="" loading="lazy">`:''}<h2>${x.label?x.label+"<br>":""}${p.country}</h2><p>${p.name}</p><p><b>${pts(x.i)}</b></p><p>${x.text}</p></div>`}).join('')}</div>
+  <div class="feed">${cards.map(x=>{const p=DATA[x.i];return`<div class="card">${p.photo?`<img src="${p.photo}" alt="" loading="lazy">`:''}<h2>${x.label?x.label+"<br>":""}${p.country}</h2><p>${p.name}</p><p>${x.text}</p></div>`}).join('')}</div>
   ${g.groups.map(([t,ids,labels,cls])=>`<h2>${t}</h2><div class="row">${ids.map((i,k)=>face(i,labels&&labels[k],cls)).join('')}</div>`).join('')}${nav}`;return}
  const extra=`<div><button class="alt" onclick="summary()">Placement summary</button></div>`;
  if(c.groups){app.innerHTML=extra+`<h1>${c.title}</h1>${c.groups.map(([g,ids,labels,cls])=>`<h2>${g}</h2><div class="row">${ids.map((i,k)=>face(i,labels&&labels[k],cls)).join('')}</div>`).join('')}${nav}`;scrollTo(0,0);return}
- app.innerHTML=`<div class="prog" style="width:${(S.step+(S.k+1)/S.slides.length)/STEPS.length*100}%"></div><h1>${S.title}</h1><div class="card ${c.label=='Your new queen'?'win':''}">${d.photo?`<img src="${d.photo}" alt="">`:''}<h2>${c.label?c.label+"<br>":""}${d.country}</h2><p>${d.name}</p><p><b>${pts(c.i)}</b></p><p>${c.text}</p></div>
- <button onclick="go()">${!last?'Next':S.step==STEPS.length-1?'New season':'Continue to '+STEPS[S.step+1][0]}</button><div><button class="alt" onclick="skip()">Skip this part</button><button class="alt" onclick="restart()">Restart</button></div><small>${S.k+1} of ${S.slides.length}</small>${extra}`;if(c.label=='Your new queen')party()}
+ app.innerHTML=`<div class="prog" style="width:${(S.step+(S.k+1)/S.slides.length)/STEPS.length*100}%"></div><h1>${S.title}</h1><div class="card ${ANN.includes(S.step)||S.step==15?'sus':''} ${c.label=='Your new queen'?'win':''}">${d.photo?`<img src="${d.photo}" alt="">`:''}<h2>${c.label?c.label+"<br>":""}${d.country}</h2><p>${d.name}</p><p>${c.text}</p></div>
+ <button onclick="go()">${!last?'Next':S.step==STEPS.length-1?'New season':'Continue to '+STEPS[S.step+1][0]}</button><div><button class="alt" onclick="skip()">Skip this part</button><button class="alt" onclick="restart()">Restart</button></div><small>${S.k+1} of ${S.slides.length}</small>${extra}`;if(c.label=='Your new queen')setTimeout(party,1200)}
 draw();
 </script></html>
