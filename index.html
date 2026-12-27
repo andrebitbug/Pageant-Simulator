@@ -26,6 +26,11 @@ input{font:inherit;width:100%;box-sizing:border-box}label{display:block;text-ali
 .sus img{animation:un 2s both}.sus h2,.sus p{animation:txt 2s both}
 @keyframes un{0%,55%{filter:brightness(0) blur(8px)}}@keyframes txt{0%,60%{opacity:0}}
 #auto{position:fixed;right:10px;bottom:10px;z-index:3}
+.new{animation:in 1.2s both}
+.feed .card,#res{transition:opacity .7s}.gone{opacity:0}
+.duo{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}.duo .card{width:min(280px,44vw);margin:12px 0;box-sizing:border-box;transition:none}
+.duo .lit{animation:glow 1.5s 1.5s forwards}.duo .dim{animation:dim 1.5s 1.5s forwards}
+@keyframes glow{to{box-shadow:0 0 60px 16px #f2c230;transform:scale(1.04);background:#fff3c4}}@keyframes dim{to{opacity:.35}}
 </style>
 <div id="app"></div><button id="auto" onclick="toggle()" hidden>Pause</button>
 <script src="data.js"></script><script src="reviews.js"></script><script>
@@ -38,7 +43,7 @@ const styles={ // [walk, body, gown walk, gown, personality, beauty]
 const roll=([a,b])=>a+Math.random()*(b-a), avg=(...n)=>n.reduce((a,b)=>a+b)/n.length;
 
 const BASE={"Front runner":[8,10],"Contender":[7,9],"Dark horse":[6,8],"Unnoticed":[5,7],"Clapper":[3,5]};
-const KEY="pageant-v8",any=a=>a[Math.random()*a.length|0],mix=a=>[...a].sort(()=>Math.random()-.5);
+const KEY="pageant-v9",any=a=>a[Math.random()*a.length|0],mix=a=>[...a].sort(()=>Math.random()-.5);
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 S=S||fresh({});
 function fresh(status){return{step:-1,k:0,status,in:DATA.map((_,i)=>i),cov:{},score:{},slides:[],title:""}}
@@ -120,18 +125,31 @@ let AUTO=true,TM,IV;
 function stop(){clearTimeout(TM);clearInterval(IV)}
 function play(){stop();const b=document.getElementById&&document.getElementById("auto");if(b){b.hidden=S.step<0;b.textContent=AUTO?"Pause":"Autoplay"}
  if(!AUTO||S.step<0||(S.step==15&&S.k==S.slides.length-1))return;
- if(!S.slides[S.k].groups&&(ANN.includes(S.step)||S.step==15)){TM=setTimeout(go,S.step==15?6000:3500);return}
- let wait=0;IV=setInterval(()=>{if(innerHeight+scrollY<document.body.scrollHeight-4){scrollBy(0,2);wait=0}else if(++wait>150)go()},30)}
-function toggle(){AUTO=!AUTO;play()}
+ const last=S.slides.length-1;
+ if(S.k<last&&(ANN.includes(S.step)||S.step==15)){TM=setTimeout(go,S.step<15?1800:[4000,5000,7000][S.k]);return}
+ if(!document.querySelectorAll)return;
+ const cards=[...document.querySelectorAll(".feed .card")],res=document.getElementById("res");
+ const size=Math.max(1,Math.min(4,Math.floor(innerWidth/260)));let n=0;
+ const results=()=>{cards.forEach(c=>c.style.display="none");if(res){res.style.display="";res.className="new"}scrollTo(0,0);TM=setTimeout(go,9000)};
+ const batch=()=>{if(n>=cards.length)return results();
+  cards.forEach((c,i)=>{const on=i>=n&&i<n+size;c.style.display=on?"":"none";c.classList.toggle("new",on);c.classList.remove("gone")});scrollTo(0,0);
+  TM=setTimeout(()=>{cards.slice(n,n+size).forEach(c=>c.classList.add("gone"));TM=setTimeout(()=>{n+=size;batch()},700)},1500+size*1200)};
+ if(res&&cards.length)res.style.display="none";batch()}
+function toggle(){AUTO=!AUTO;S.step<0?play():draw()}
 function draw(){render();play()}
 function render(){
  if(S.step<0){app.innerHTML=`<h1>Meet the delegates</h1><div id="bar"><button onclick="go()">Start the pageant</button><button class="alt" onclick="rndAll(true)">Randomize all stats</button><button class="alt" onclick="rndAll(false)">Clear all stats</button></div><ul>${DATA.map((d,i)=>`<li>${d.photo?`<img src="${d.photo}" alt="" loading="lazy">`:''}<b>${d.country}</b><small>${d.name}</small><small>${stat(i)}</small><button onclick="edit(${i})">Edit</button></li>`).join('')}</ul>`;return}
  const c=S.slides[S.k],d=DATA[c.i],last=S.k==S.slides.length-1;
  const nav=`<button onclick="go()">${!last?'Next':S.step==STEPS.length-1?'New season':'Continue to '+STEPS[S.step+1][0]}</button>`;
+ const end=S.slides.length-1,tools=`<div>${S.k<end?nav:''}<button class="alt" onclick="skip()">Skip this part</button><button class="alt" onclick="summary()">Placement summary</button></div>`;
+ if(ANN.includes(S.step)&&S.k<end){app.innerHTML=`<h1>${S.title}</h1><div class="row">${S.slides.slice(0,S.k+1).map((x,n)=>face(x.i,'',n==S.k?'new':'')).join('')}</div>${tools}`;return}
+ if(S.step==15&&S.k<end){const w=S.slides[2].i,u=S.slides[1].i,ids=S.k==0?[S.slides[0].i]:w<u?[w,u]:[u,w];
+  app.innerHTML=`<h1>${["2nd runner-up","The final two","Your new queen"][S.k]}</h1><div class="duo">${ids.map(i=>{const p=DATA[i],k=S.k==2?(i==w?'lit':'dim'):'new';return`<div class="card ${k}">${p.photo?`<img src="${p.photo}" alt="">`:''}<h2>${p.country}</h2><p>${p.name}</p></div>`}).join('')}</div>${tools}`;
+  if(S.k==2)setTimeout(party,1500);return}
  if(S.step<15&&!(ANN.includes(S.step)&&S.k<S.slides.length-1)){const g=S.slides[S.k],cards=/^Announcing/.test(S.title)?[]:S.slides.slice(0,-1);
   app.innerHTML=`<div class="prog" style="width:${(S.step+1)/STEPS.length*100}%"></div><h1>${S.title}</h1><button class="alt" onclick="summary()">Placement summary</button><button class="alt" onclick="restart()">Restart</button>
   <div class="feed">${cards.map(x=>{const p=DATA[x.i];return`<div class="card">${p.photo?`<img src="${p.photo}" alt="" loading="lazy">`:''}<h2>${x.label?x.label+"<br>":""}${p.country}</h2><p>${p.name}</p><p>${x.text}</p></div>`}).join('')}</div>
-  ${g.groups.map(([t,ids,labels,cls])=>`<h2>${t}</h2><div class="row">${ids.map((i,k)=>face(i,labels&&labels[k],cls)).join('')}</div>`).join('')}${nav}`;return}
+  <div id="res">${g.groups.map(([t,ids,labels,cls])=>`<h2>${t}</h2><div class="row">${ids.map((i,k)=>face(i,labels&&labels[k],cls)).join('')}</div>`).join('')}</div>${nav}`;return}
  const extra=`<div><button class="alt" onclick="summary()">Placement summary</button></div>`;
  if(c.groups){app.innerHTML=extra+`<h1>${c.title}</h1>${c.groups.map(([g,ids,labels,cls])=>`<h2>${g}</h2><div class="row">${ids.map((i,k)=>face(i,labels&&labels[k],cls)).join('')}</div>`).join('')}${nav}`;scrollTo(0,0);return}
  app.innerHTML=`<div class="prog" style="width:${(S.step+(S.k+1)/S.slides.length)/STEPS.length*100}%"></div><h1>${S.title}</h1><div class="card ${ANN.includes(S.step)||S.step==15?'sus':''} ${c.label=='Your new queen'?'win':''}">${d.photo?`<img src="${d.photo}" alt="">`:''}<h2>${c.label?c.label+"<br>":""}${d.country}</h2><p>${d.name}</p><p>${c.text}</p></div>
