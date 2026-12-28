@@ -47,6 +47,10 @@ li img,.card img,.feed .card img,.face img,.face i{width:110px;height:110px;aspe
 .out img{border-color:#666;box-shadow:none}.say{font-weight:700;max-width:640px;margin:14px auto}
 @keyframes glow{to{box-shadow:0 0 60px 16px #f2c230;transform:scale(1.04);background:#f2c23033}}
 .opts{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}.opts .card{width:290px;margin:0;text-align:left}td.X{background:#f3a3a3}td.Y{background:#4ad884}.who{text-align:left!important}.who img{width:28px;height:28px;border-radius:50%;object-fit:cover;float:left;margin-right:6px}
+.up{min-height:130px;border-bottom:2px solid #f2d27a;padding-bottom:12px}.chip{position:relative}
+.pool{gap:8px}.pool .face{width:62px;font-size:11px}.pool .face img,.pool .face i{width:46px;height:46px;border-width:2px;box-shadow:none;opacity:.7}
+.pool.big{gap:24px}.pool.big .face{width:118px;font-size:16px}.pool.big .face img,.pool.big .face i{width:96px;height:96px;opacity:1}
+.fresh .face img{border-color:#f2c230;box-shadow:0 0 24px #f2c230}.queen{z-index:2}.queen .face{width:170px}.queen .face img{width:150px;height:150px;border-color:#f2c230;box-shadow:0 0 50px 14px #f2c230}
 </style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;800&family=Playfair+Display:ital,wght@1,700&display=swap">
 <nav id="nav"></nav><div class="show">The Crown</div><div id="app"></div><button id="auto" onclick="toggle()" hidden>Pause</button>
 <script src="data.js"></script><script src="reviews.js"></script><script>
@@ -59,7 +63,7 @@ const styles={ // [walk, body, gown walk, gown, personality, beauty]
 const roll=([a,b])=>a+Math.random()*(b-a), avg=(...n)=>n.reduce((a,b)=>a+b)/n.length;
 
 const BASE={"Front runner":[8,10],"Contender":[7,9],"Dark horse":[6,8],"Unnoticed":[5,7],"Clapper":[3,5]};
-const KEY="pageant-v14",any=a=>a[Math.random()*a.length|0],mix=a=>[...a].sort(()=>Math.random()-.5);
+const KEY="pageant-v15",any=a=>a[Math.random()*a.length|0],mix=a=>[...a].sort(()=>Math.random()-.5);
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 S=S||fresh({});
 function fresh(status){return{step:-1,k:0,status,in:DATA.map((_,i)=>i),cov:{},score:{},slides:[],title:""}}
@@ -114,7 +118,7 @@ function perform(bank,k,extra){return mix(S.in).map(i=>{const v=avg(skill(i,k),s
 function announce(n){let all=best(S.score,S.in);const f=CFG.fav===""?-1:+CFG.fav,x=CFG.snub===""?-1:+CFG.snub;
  if(x>=0&&x!=f&&n==F()[0])all=[...all.filter(i=>i!=x),x];
  if(CFG.mode=="crown"&&all.indexOf(f)>=n){all=all.filter(i=>i!=f);all.splice(n-1,0,f)}
- const gone=all.slice(n);S.in=all.slice(0,n);(S.tops=S.tops||{})[n]=[...S.in];return[...mix(S.in).map((i,k)=>slide(i,"",`Top ${n}: ${k+1} of ${n}`)),{title:`Top ${n} placements`,groups:[["Remaining contestants",mix(S.in)],["Eliminated",gone,gone.map((_,k)=>ord(n+1+k)),"out"]]}]}
+ const gone=all.slice(n);S.pool=[...all].sort((a,b)=>a-b);S.in=all.slice(0,n);(S.tops=S.tops||{})[n]=[...S.in];return[...mix(S.in).map((i,k)=>slide(i,"",`Top ${n}: ${k+1} of ${n}`)),{title:`Top ${n} placements`,groups:[["Remaining contestants",mix(S.in)],["Eliminated",gone,gone.map((_,k)=>ord(n+1+k)),"out"]]}]}
 const STEPS=[
 ["Day 1: Arrivals",()=>{DATA.forEach((_,i)=>S.cov[i]=roll(BASE[stat(i)]));return day(0)}],
 ["Early favorites",favs],
@@ -133,7 +137,7 @@ const STEPS=[
 ["Announcing the Top 3",()=>announce(F()[3])],
 ["Final question",()=>{const q=any(REV.questions);return perform("final",4,()=>`Question: ${q} \u2014 `)}],
 ["Crowning moment",()=>{S.in=best(S.score,S.in);const f=+CFG.fav;if(CFG.fav!==""&&CFG.mode=="crown"&&S.in.includes(f)){S.score[f]=S.score[S.in[0]]+.001;S.in=[f,...S.in.filter(i=>i!=f)]}
- awards();const [a,b,c]=S.in,C=cuts().reverse(),T=S.tops;return[...[2,1,0].map(n=>slide(S.in[n],"",["Your new queen","1st runner-up","2nd runner-up"][n])),
+ awards();const [a,b,c]=S.in,C=cuts().reverse(),T=S.tops;return[slide(S.in[0],""),...S.in.slice(2).reverse().map(i=>slide(i,"")),slide(S.in[0],""),
  {title:"Final placements",groups:[["Winner",[a]],["1st runner-up",[b]],["2nd runner-up",[c]],...S.in.slice(3).map((i,k)=>[`${k+3}${k?"th":"rd"} runner-up`,[i]]),...C.map(([n],k)=>[`Top ${n}`,T[n].filter(i=>!(k?T[C[k-1][0]]:S.in).includes(i))]),...S.awards.map(([t,i])=>[t,[i]])]}]}]];
 const FORMATS={classic:["Classic: Top 15, 10, 5, 3",[15,10,5,3]],mu25:["Miss Universe 2024–2025: Top 30, 12, 5",[30,12,5,0]],mu23:["Miss Universe 2018 and 2023: Top 20, 10, 5, 3",[20,10,5,3]],mu22:["Miss Universe 2022: Top 16, 5, 3",[16,0,5,3]]};
 const AWARDS=["Miss Congeniality","Miss Photogenic","Best National Costume","Best in Swimsuit","Best in Evening Gown"];
@@ -180,7 +184,7 @@ function stop(){clearTimeout(TM);clearInterval(IV)}
 function play(){stop();const b=document.getElementById&&document.getElementById("auto");if(b){b.hidden=S.step<0;b.textContent=AUTO?"Pause":"Autoplay"}
  if(!AUTO||S.step<0||(S.step==15&&S.k==S.slides.length-1))return;
  const last=S.slides.length-1;
- if(S.k<last&&(ROW.includes(S.step)||S.step==15)){TM=setTimeout(go,S.step<15?(S.slides[S.k].text?3200:1800):[4000,5000,7000][S.k]);return}
+ if(S.k<last&&(ROW.includes(S.step)||S.step==15)){TM=setTimeout(go,S.step<15?(S.slides[S.k].text?3200:1800):(S.k==S.in.length-2?7000:4500));return}
  if(!document.querySelectorAll)return;
  const cards=[...document.querySelectorAll(".feed .card")],res=document.getElementById("res");
  const size=Math.max(1,Math.min(4,Math.floor(innerWidth/260)));let n=0;
@@ -192,16 +196,22 @@ function play(){stop();const b=document.getElementById&&document.getElementById(
 function toggle(){AUTO=!AUTO;S.step<0?play():draw()}
 const TABS=[["Delegates",-1],["Coverage",0],["Prelims",5],["Top 15",7],["Swimsuit",8],["Top 10",9],["Gown",10],["Top 5",11],["Q&A",12],["Top 3",13],["Final question",14],["Crowning",15]];
 function tabs(){const el=document.getElementById&&document.getElementById("nav");if(!el)return;const now=TABS.filter(x=>x[1]<=S.step).pop()[0];el.innerHTML=TABS.filter(x=>!ANN.includes(x[1])||F()[ANN.indexOf(x[1])]).map(([n,s])=>[ANN.includes(s)?`Top ${F()[ANN.indexOf(s)]}`:n]).map(([n])=>`<span class="${n==now?'now':''}">${n}</span>`).join('')}
-function draw(){render();tabs();play()}
+const chips=()=>document.querySelectorAll?[...document.querySelectorAll(".chip")]:[];
+function draw(){const old={};chips().forEach(e=>old[e.dataset.i]=e.getBoundingClientRect());render();
+ chips().forEach(e=>{const a=old[e.dataset.i];if(!a||!e.animate)return;const b=e.getBoundingClientRect();e.animate([{transform:`translate(${a.left-b.left}px,${a.top-b.top}px)`},{transform:"none"}],{duration:1100,easing:"ease-in-out"})});tabs();play()}
 function render(){
  if(S.step<0){app.innerHTML=`<h1>Meet the delegates</h1><div id="bar"><button onclick="go()">Start the pageant</button><button class="alt" onclick="rndNames()">Randomize names</button><button class="alt" onclick="origNames()">Restore original names</button><button class="alt" onclick="rndStatus()">Randomize statuses</button><button class="alt" onclick="rndTraits()">Randomize styles</button><button class="alt" onclick="rndAll(true)">Randomize all stats</button><button class="alt" onclick="rndAll(false)">Clear all stats and styles</button></div>${panel()}<ul>${DATA.map((d,i)=>`<li>${d.photo?`<img src="${d.photo}" alt="" loading="lazy">`:''}<b>${d.country}</b><small>${d.name}</small><small>${stat(i)}</small><button onclick="edit(${i})">Edit</button></li>`).join('')}</ul>`;return}
  const c=S.slides[S.k],d=DATA[c.i],last=S.k==S.slides.length-1;
  const nav=`<button onclick="go()">${!last?'Next':S.step==STEPS.length-1?'New season':'Continue to '+name(skip0(S.step+1))}</button>`;
  const end=S.slides.length-1,tools=`<div>${S.k<end?nav:''}<button class="alt" onclick="skip()">Skip this part</button><button class="alt" onclick="summary()">Placement summary</button></div>`;
+ const chip=(i,label,cls)=>`<div data-i="${i}" class="chip ${cls||''}">${face(i,label)}</div>`;
+ if(ANN.includes(S.step)&&S.k<end){const up=S.slides.slice(0,S.k+1).map(x=>x.i),n=F()[ANN.indexOf(S.step)];
+  app.innerHTML=`<h1>Top ${n}</h1>${tools}<div class="row up">${up.map((i,k)=>chip(i,'',k==S.k?'fresh':'')).join('')}</div><h2>Still waiting</h2><div class="row pool">${S.pool.filter(i=>!up.includes(i)).map(i=>chip(i)).join('')}</div>`;return}
  if(ROW.includes(S.step)&&S.k<end){app.innerHTML=`<h1>${S.title}</h1><div class="row">${S.slides.slice(0,S.k+1).map((x,n)=>face(x.i,/^Favorite/.test(x.label)?x.label:'',n==S.k?'new':'')).join('')}</div><p class="say">${S.slides[S.k].text}</p>${tools}`;const el=document.querySelector&&document.querySelector(".face.new");if(el)el.scrollIntoView({block:"nearest"});return}
- if(S.step==15&&S.k<end){const w=S.slides[2].i,u=S.slides[1].i,ids=S.k==0?[S.slides[0].i]:w<u?[w,u]:[u,w];
-  app.innerHTML=`<h1>${["2nd runner-up","The final two","Your new queen"][S.k]}</h1><div class="duo">${ids.map(i=>{const p=DATA[i],k=S.k==2?(i==w?'lit':'dim'):'new';return`<div class="card ${k}">${p.photo?`<img src="${p.photo}" alt="">`:''}<h2>${p.country}</h2><p>${p.name}</p></div>`}).join('')}</div>${tools}`;
-  if(S.k==2)setTimeout(party,1500);return}
+ if(S.step==15&&S.k<end){const n=S.in.length,done2=S.k==n-1,risen=S.in.filter((_,p)=>done2||p>=n-S.k);
+  const lab=p=>p?ord(p)+" runner-up":"Winner",title=done2?"Your new queen":S.k==0?`Your Top ${n}`:S.k==n-2?"The final two":lab(n-S.k);
+  app.innerHTML=`<h1>${title}</h1><div class="row up">${risen.map(i=>chip(i,lab(S.in.indexOf(i)),done2&&i==S.in[0]?'queen':'')).join('')}</div><div class="row pool big">${[...S.in].sort((a,b)=>a-b).filter(i=>!risen.includes(i)).map(i=>chip(i)).join('')}</div>${tools}`;
+  if(done2)setTimeout(party,1200);return}
  if(S.step<15&&!(ROW.includes(S.step)&&S.k<S.slides.length-1)){const g=S.slides[S.k],cards=ROW.includes(S.step)?[]:S.slides.slice(0,-1);
   app.innerHTML=`<div class="prog" style="width:${(S.step+1)/STEPS.length*100}%"></div><h1>${S.title}</h1><button class="alt" onclick="summary()">Placement summary</button><button class="alt" onclick="restart()">Restart</button>
   <div class="feed">${cards.map(x=>{const p=DATA[x.i];return`<div class="card">${p.photo?`<img src="${p.photo}" alt="" loading="lazy">`:''}<h2>${x.label?x.label+"<br>":""}${p.country}</h2><p>${p.name}</p><p>${x.text}</p></div>`}).join('')}</div>
