@@ -54,6 +54,7 @@ li img,.card img,.feed .card img,.face img,.face i{width:110px;height:110px;aspe
 .nums{display:flex;flex-wrap:wrap;justify-content:center}.nums button{padding:6px 0;width:38px;margin:2px}
 .duel{display:flex;justify-content:space-between;align-items:center;max-width:720px;margin:40px auto;font:800 34px Manrope;color:#f2d27a}.duel .face{width:clamp(110px,30vw,200px);font-size:18px}.duel .face img,.duel .face i{width:100%;height:auto;aspect-ratio:1;border-color:#f2c230;animation:pulse 1s infinite alternate}@keyframes pulse{to{box-shadow:0 0 44px 12px #f2c230}}
 td.Y{background:#4ad884!important;color:#0d3b22;font-weight:800}
+.sub{position:sticky;bottom:0;background:#0d0610ee;padding:8px 60px}.sub p{margin:4px auto}
 </style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;800&family=Playfair+Display:ital,wght@1,700&display=swap">
 <nav id="nav"></nav><div class="show">The Crown</div><div id="app"></div><button id="auto" onclick="toggle()" hidden>Pause</button>
 <script src="data.js"></script><script src="reviews.js"></script><script>
@@ -162,7 +163,7 @@ const ANN=[7,9,11,13],ROW=[0,5,6,...ANN];
 const judging=()=>CFG.judge&&[8,10,12,14].includes(S.step)&&!(S.voted||{})[S.step];
 function vote(i,v){((S.my=S.my||{})[S.step]=S.my[S.step]||{})[i]=v;save();document.querySelectorAll(`[data-v="${i}"]`).forEach(b=>b.className=+b.textContent==v?'':'alt')}
 function submit(){const m=(S.my||{})[S.step]||{},ids=S.slides.filter(x=>!x.groups).map(x=>x.i);
- if(ids.some(i=>!m[i]))return void(document.getElementById("warn").textContent="Score everyone first.");
+ if(ids.some(i=>!m[i])){const left=ids.filter(i=>!m[i]);document.getElementById("warn").textContent=`${left.length} more to score: ${left.map(i=>DATA[i].country).join(", ")}`;const el=document.querySelector(`[data-v="${left[0]}"]`);if(el)el.closest(".card").scrollIntoView({behavior:"smooth",block:"center"});return}
  ids.forEach(i=>S.score[i]=(S.score[i]*9+m[i])/10);(S.voted=S.voted||{})[S.step]=1;go()}
 function go(){if(S.step>=0&&judging())return;const y=S.step;setTimeout(()=>S.step!=y&&scrollTo(0,0),0);if(S.step<0||++S.k>=S.slides.length){if(S.step==STEPS.length-1){S=fresh(S.status)}else{S.step=skip0(S.step+1);S.k=0;S.title=name(S.step);S.slides=STEPS[S.step][1]();record();if(!S.slides.some(x=>x.groups))S.slides.push(standings());if(S.step<15&&!ROW.includes(S.step))S.k=S.slides.length-1}}save();draw()}
 function skip(){S.k=S.slides.length-1;go()}
@@ -200,7 +201,7 @@ function play(){stop();const b=document.getElementById&&document.getElementById(
  const size=Math.max(1,Math.min(4,Math.floor(innerWidth/260)));let n=0;
  const results=()=>{cards.forEach(c=>c.style.display="none");if(res){res.style.display="";res.className="new"}scrollTo(0,0);TM=setTimeout(go,9000)};
  const batch=()=>{if(n>=cards.length)return results();
-  cards.forEach((c,i)=>{const on=i>=n&&i<n+size;c.style.display=on?"":"none";c.classList.toggle("new",on);c.classList.remove("gone")});scrollTo(0,0);
+  cards.forEach((c,i)=>{const on=i>=n&&i<n+size;c.style.display=on?"":"none";c.classList.toggle("new",on);c.classList.remove("gone")});if(!n)scrollTo(0,0);
   TM=setTimeout(()=>{cards.slice(n,n+size).forEach(c=>c.classList.add("gone"));TM=setTimeout(()=>{n+=size;batch()},700)},1500+size*1200)};
  if(res&&cards.length)res.style.display="none";batch()}
 function toggle(){AUTO=!AUTO;S.step<0?play():draw()}
@@ -228,7 +229,7 @@ function render(){
   <div class="feed">${cards.map(x=>{const p=DATA[x.i];return`<div class="card">${p.photo?`<img src="${p.photo}" alt="" loading="lazy">`:''}<h2>${x.label?x.label+"<br>":""}${p.country}</h2><p>${p.name}</p><p>${x.text}</p></div>`}).join('')}</div>
   ${S.slides.some(x=>x.text)?`<details><summary>Read the reviews</summary>${S.slides.filter(x=>x.text).map(x=>`<p class="say">${x.text}</p>`).join("")}</details>`:""}<div id="res">${g.groups.map(([t,ids,labels,cls])=>`<h2>${t}</h2><div class="row">${ids.map((i,k)=>face(i,labels&&labels[k],cls)).join('')}</div>`).join('')}</div>${nav}`;return}
  if(judging()){const m=(S.my||{})[S.step]||{};
-  app.innerHTML=`<h1>${S.title}</h1><p class="say">You are Judge 10. Give each contestant a score.</p><button class="alt" onclick="summary()">Placement summary</button><button class="alt" onclick="restart()">Restart</button><div class="feed">${S.slides.filter(x=>!x.groups).map(x=>{const p=DATA[x.i];return`<div class="card">${p.photo?`<img src="${p.photo}" alt="">`:''}<h2>${p.country}</h2><p>${p.name}</p><p>${x.text}</p><div class="nums">${[1,2,3,4,5,6,7,8,9,10].map(v=>`<button data-v="${x.i}" class="${m[x.i]==v?'':'alt'}" onclick="vote(${x.i},${v})">${v}</button>`).join('')}</div></div>`}).join('')}</div><p id="warn" class="say"></p><button onclick="submit()">Submit scores</button>`;return}
+  app.innerHTML=`<h1>${S.title}</h1><p class="say">You are Judge 10. Give each contestant a score.</p><button class="alt" onclick="summary()">Placement summary</button><button class="alt" onclick="restart()">Restart</button><div class="feed">${S.slides.filter(x=>!x.groups).map(x=>{const p=DATA[x.i];return`<div class="card">${p.photo?`<img src="${p.photo}" alt="">`:''}<h2>${p.country}</h2><p>${p.name}</p><p>${x.text}</p><div class="nums">${[1,2,3,4,5,6,7,8,9,10].map(v=>`<button data-v="${x.i}" class="${m[x.i]==v?'':'alt'}" onclick="vote(${x.i},${v})">${v}</button>`).join('')}</div></div>`}).join('')}</div><div class="sub"><p id="warn" class="say"></p><button onclick="submit()">Submit scores</button></div>`;return}
  const extra=`<div><button class="alt" onclick="summary()">Placement summary</button></div>`;
  if(c.groups){app.innerHTML=extra+`<h1>${c.title}</h1>${c.groups.map(([g,ids,labels,cls])=>`<h2>${g}</h2><div class="row">${ids.map((i,k)=>face(i,labels&&labels[k],cls)).join('')}</div>`).join('')}${nav}`;scrollTo(0,0);return}
  app.innerHTML=`<div class="prog" style="width:${(S.step+(S.k+1)/S.slides.length)/STEPS.length*100}%"></div><h1>${S.title}</h1><div class="card ${ANN.includes(S.step)||S.step==15?'sus':''} ${c.label=='Your new queen'?'win':''}">${d.photo?`<img src="${d.photo}" alt="">`:''}<h2>${c.label?c.label+"<br>":""}${d.country}</h2><p>${d.name}</p><p>${c.text}</p></div>
