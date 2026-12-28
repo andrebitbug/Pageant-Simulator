@@ -51,6 +51,9 @@ li img,.card img,.feed .card img,.face img,.face i{width:110px;height:110px;aspe
 .pool{gap:8px}.pool .face{width:62px;font-size:11px}.pool .face img,.pool .face i{width:46px;height:46px;border-width:2px;box-shadow:none;opacity:.7}
 .pool.big{gap:24px}.pool.big .face{width:118px;font-size:16px}.pool.big .face img,.pool.big .face i{width:96px;height:96px;opacity:1}
 .fresh .face img{border-color:#f2c230;box-shadow:0 0 24px #f2c230}.queen{z-index:2}.queen .face{width:170px}.queen .face img{width:150px;height:150px;border-color:#f2c230;box-shadow:0 0 50px 14px #f2c230}
+.nums{display:flex;flex-wrap:wrap;justify-content:center}.nums button{padding:6px 0;width:38px;margin:2px}
+.duel{display:flex;justify-content:space-between;align-items:center;max-width:720px;margin:40px auto;font:800 34px Manrope;color:#f2d27a}.duel .face{width:clamp(110px,30vw,200px);font-size:18px}.duel .face img,.duel .face i{width:100%;height:auto;aspect-ratio:1;border-color:#f2c230;animation:pulse 1s infinite alternate}@keyframes pulse{to{box-shadow:0 0 44px 12px #f2c230}}
+td.Y{background:#4ad884!important;color:#0d3b22;font-weight:800}
 </style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;800&family=Playfair+Display:ital,wght@1,700&display=swap">
 <nav id="nav"></nav><div class="show">The Crown</div><div id="app"></div><button id="auto" onclick="toggle()" hidden>Pause</button>
 <script src="data.js"></script><script src="reviews.js"></script><script>
@@ -63,7 +66,7 @@ const styles={ // [walk, body, gown walk, gown, personality, beauty]
 const roll=([a,b])=>a+Math.random()*(b-a), avg=(...n)=>n.reduce((a,b)=>a+b)/n.length;
 
 const BASE={"Front runner":[8,10],"Contender":[7,9],"Dark horse":[6,8],"Unnoticed":[5,7],"Clapper":[3,5]};
-const KEY="pageant-v15",any=a=>a[Math.random()*a.length|0],mix=a=>[...a].sort(()=>Math.random()-.5);
+const KEY="pageant-v16",any=a=>a[Math.random()*a.length|0],mix=a=>[...a].sort(()=>Math.random()-.5);
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 S=S||fresh({});
 function fresh(status){return{step:-1,k:0,status,in:DATA.map((_,i)=>i),cov:{},score:{},slides:[],title:""}}
@@ -120,7 +123,7 @@ function announce(n){let all=best(S.score,S.in);const f=CFG.fav===""?-1:+CFG.fav
  if(CFG.mode=="crown"&&all.indexOf(f)>=n){all=all.filter(i=>i!=f);all.splice(n-1,0,f)}
  const gone=all.slice(n);S.pool=[...all].sort((a,b)=>a-b);S.in=all.slice(0,n);(S.tops=S.tops||{})[n]=[...S.in];return[...mix(S.in).map((i,k)=>slide(i,"",`Top ${n}: ${k+1} of ${n}`)),{title:`Top ${n} placements`,groups:[["Remaining contestants",mix(S.in)],["Eliminated",gone,gone.map((_,k)=>ord(n+1+k)),"out"]]}]}
 const STEPS=[
-["Day 1: Arrivals",()=>{DATA.forEach((_,i)=>S.cov[i]=roll(BASE[stat(i)]));return day(0)}],
+["Coverage favorites",()=>{DATA.forEach((_,i)=>S.cov[i]=roll(BASE[stat(i)]));day(0);day(1);day(2);return favs()}],
 ["Early favorites",favs],
 ["Day 2: Activities",()=>day(1)],
 ["Day 3: Rehearsals and interview",()=>day(2)],
@@ -142,20 +145,26 @@ const STEPS=[
 const FORMATS={classic:["Classic: Top 15, 10, 5, 3",[15,10,5,3]],mu25:["Miss Universe 2024–2025: Top 30, 12, 5",[30,12,5,0]],mu23:["Miss Universe 2018 and 2023: Top 20, 10, 5, 3",[20,10,5,3]],mu22:["Miss Universe 2022: Top 16, 5, 3",[16,0,5,3]]};
 const AWARDS=["Miss Congeniality","Miss Photogenic","Best National Costume","Best in Swimsuit","Best in Evening Gown"];
 let CFG={format:"classic",fav:"",mode:"push",snub:"",awards:AWARDS.slice(0,3)};try{CFG={...CFG,...JSON.parse(localStorage.getItem("pageant-cfg"))}}catch(e){}
+CFG.fav="";CFG.snub="";
 const F=()=>FORMATS[CFG.format][1],cuts=()=>F().map((n,j)=>[n,ANN[j]]).filter(c=>c[0]);
 function setCfg(k,v){CFG[k]=v;try{localStorage.setItem("pageant-cfg",JSON.stringify(CFG))}catch(e){}draw()}
 function award(a,on){setCfg("awards",on?[...CFG.awards,a]:CFG.awards.filter(x=>x!=a))}
-const skip0=s=>ANN.includes(s)&&!F()[ANN.indexOf(s)]?s+1:s,name=s=>ANN.includes(s)?`Announcing the Top ${F()[ANN.indexOf(s)]}`:STEPS[s][0];
+const skip0=s=>s>0&&s<5?5:ANN.includes(s)&&!F()[ANN.indexOf(s)]?s+1:s,name=s=>ANN.includes(s)?`Announcing the Top ${F()[ANN.indexOf(s)]}`:STEPS[s][0];
 function panel(){const who=k=>`<select onchange="setCfg('${k}',this.value)"><option value="">Nobody</option>${DATA.map((d,i)=>`<option value="${i}" ${CFG[k]===String(i)?'selected':''}>${d.country}</option>`).join('')}</select>`;
  return`<div class="opts"><div class="card"><h2>Format</h2><select onchange="setCfg('format',this.value)">${Object.entries(FORMATS).map(([k,v])=>`<option value="${k}" ${k==CFG.format?'selected':''}>${v[0]}</option>`).join('')}</select></div>
- <div class="card"><h2>Rig the judging</h2><label>Favor ${who('fav')}</label><label>How much<select onchange="setCfg('mode',this.value)"><option value="push" ${CFG.mode=='push'?'selected':''}>Slight push</option><option value="crown" ${CFG.mode=='crown'?'selected':''}>Guaranteed crown</option></select></label><label>Snub (no semifinals) ${who('snub')}</label></div>
+ <div class="card"><h2>Your role</h2><select onchange="setCfg('judge',this.value)"><option value="">Audience: just watch</option><option value="1" ${CFG.judge?'selected':''}>Judge: 1 of 10 on the panel</option></select><p>Judges score swimsuit, gown, Q&amp;A and the final question.</p></div>
  <div class="card"><h2>Awards</h2>${AWARDS.map(a=>`<label><input type="checkbox" style="width:auto" ${CFG.awards.includes(a)?'checked':''} onchange="award('${a}',this.checked)"> ${a}</label>`).join('')}</div></div>`}
 function awards(){const top=k=>best(Object.fromEntries(DATA.map((_,i)=>[i,S.cat[i][k]])),[...DATA.keys()])[0];
  S.awards=CFG.awards.map(a=>[a,a=="Best in Swimsuit"?top(0):a=="Best in Evening Gown"?top(1):any([...DATA.keys()])])}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-function record(){if(ANN.includes(S.step)||S.step==15)(S.hist=S.hist||{})[S.step]={...S.score};if(S.step==1||S.step==6){(S.fav=S.fav||{})[S.step]=S.slides.map(s=>s.i)}}
-const ANN=[7,9,11,13],ROW=[1,4,5,6,...ANN];
-function go(){const y=S.step;setTimeout(()=>S.step!=y&&scrollTo(0,0),0);if(S.step<0||++S.k>=S.slides.length){if(S.step==STEPS.length-1){S=fresh(S.status)}else{S.step=skip0(S.step+1);S.k=0;S.title=name(S.step);S.slides=STEPS[S.step][1]();record();if(!S.slides.some(x=>x.groups))S.slides.push(standings());if(S.step<15&&!ROW.includes(S.step))S.k=S.slides.length-1}}save();draw()}
+function record(){if(ANN.includes(S.step)||S.step==15)(S.hist=S.hist||{})[S.step]={...S.score};if(S.step==0||S.step==6){(S.fav=S.fav||{})[S.step]=S.slides.map(s=>s.i)}}
+const ANN=[7,9,11,13],ROW=[0,5,6,...ANN];
+const judging=()=>CFG.judge&&[8,10,12,14].includes(S.step)&&!(S.voted||{})[S.step];
+function vote(i,v){((S.my=S.my||{})[S.step]=S.my[S.step]||{})[i]=v;save();document.querySelectorAll(`[data-v="${i}"]`).forEach(b=>b.className=+b.textContent==v?'':'alt')}
+function submit(){const m=(S.my||{})[S.step]||{},ids=S.slides.filter(x=>!x.groups).map(x=>x.i);
+ if(ids.some(i=>!m[i]))return void(document.getElementById("warn").textContent="Score everyone first.");
+ ids.forEach(i=>S.score[i]=(S.score[i]*9+m[i])/10);(S.voted=S.voted||{})[S.step]=1;go()}
+function go(){if(S.step>=0&&judging())return;const y=S.step;setTimeout(()=>S.step!=y&&scrollTo(0,0),0);if(S.step<0||++S.k>=S.slides.length){if(S.step==STEPS.length-1){S=fresh(S.status)}else{S.step=skip0(S.step+1);S.k=0;S.title=name(S.step);S.slides=STEPS[S.step][1]();record();if(!S.slides.some(x=>x.groups))S.slides.push(standings());if(S.step<15&&!ROW.includes(S.step))S.k=S.slides.length-1}}save();draw()}
 function skip(){S.k=S.slides.length-1;go()}
 function restart(){S=fresh(S.status);save();draw()}
 const done=s=>S.step>s||(S.step==s&&S.k==S.slides.length-1);
@@ -164,11 +173,12 @@ function summary(t){stop();TAB=t||TAB;const C=cuts(),fin=done(15),all=[...DATA.k
  const reached=i=>C.filter(([n,s])=>done(s)&&S.tops[n].includes(i)).length;
  const val=i=>(fin&&S.in.includes(i)?1000-S.in.indexOf(i):reached(i)*20)+(done(5)?S.cat[i][3]:0);
  const order=all.sort((x,y)=>val(y)-val(x));let cols=[];
- if(TAB=="Track record"){[[1,'Early favorites'],[6,'Final favorites']].forEach(([s,n])=>{if(done(s))cols.push([n,i=>S.fav[s].includes(i)?['Y','Favorite']:['','']])});
+ if(TAB=="Track record"){[[0,'Coverage favorites'],[6,'Final favorites']].forEach(([s,n])=>{if(done(s))cols.push([n,i=>S.fav[s].includes(i)?['Y','Favorite']:['','']])});
   C.forEach(([n,s],j)=>{if(done(s))cols.push([`Top ${n}`,i=>S.tops[n].includes(i)?['Y','In']:(!j||S.tops[C[j-1][0]].includes(i))?['X','Out']:['','']])});
   if(fin)cols.push(['Result',i=>{const p=S.in.indexOf(i);return p==0?['W','Winner']:p>0?['R',p+(['st','nd','rd'][p-1]||'th')+' runner-up']:['','']}])}
  if(TAB=="Scores"&&done(5)){['Swimsuit','Gown','Interview','Prelim score'].forEach((n,k)=>cols.push([n,i=>['',S.cat[i][k].toFixed(3)]]));
-  C.forEach(([n,s])=>{if(done(s))cols.push([`Top ${n} cut`,i=>{const v=S.hist[s][i];return['',v!=null&&(S.tops[n].includes(i)||n==C[0][0])?v.toFixed(3):'']}])})}
+  C.forEach(([n,s])=>{if(done(s))cols.push([`Top ${n} cut`,i=>{const v=S.hist[s][i];return[S.tops[n].includes(i)?'Y':'',v!=null&&(S.tops[n].includes(i)||n==C[0][0])?v.toFixed(3):'']}])})}
+ if(TAB=="Scores")[[8,'Swimsuit'],[10,'Gown'],[12,'Q&A'],[14,'Final question']].forEach(([s,n])=>{if((S.voted||{})[s])cols.push([`Your ${n} score`,i=>['',S.my[s][i]||'']])});
  let body=`<div class="wrap"><table><tr><th>Rank</th><th>Contestant</th>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr>${order.map((i,n)=>`<tr><td>${done(5)?n+1:'-'}</td><td class="who">${DATA[i].photo?`<img src="${DATA[i].photo}" alt="" loading="lazy">`:''}<b>${DATA[i].country}</b><br><small>${DATA[i].name}, ${stat(i)}</small></td>${cols.map(([,f])=>{const[k,t]=f(i);return`<td class="${k}">${t}</td>`}).join('')}</tr>`).join('')}</table></div>`;
  if(TAB=="Awards")body=fin&&S.awards.length?`<div class="row">${S.awards.map(([a,i])=>face(i,a)).join('')}</div>`:'<p>Awards are revealed at the crowning.</p>';
  app.innerHTML=`<h1>${TAB}</h1><div>${['Track record','Scores','Awards'].map(n=>`<button class="${n==TAB?'':'alt'}" onclick="summary('${n}')">${n}</button>`).join('')}</div><button class="alt" onclick="draw()">Back to the show</button>${body}`}
@@ -182,7 +192,7 @@ function standings(){const s=S.step,o=s<5?S.cov:S.score,r=best(o,S.in),n=s<7?10:
 let AUTO=true,TM,IV;
 function stop(){clearTimeout(TM);clearInterval(IV)}
 function play(){stop();const b=document.getElementById&&document.getElementById("auto");if(b){b.hidden=S.step<0;b.textContent=AUTO?"Pause":"Autoplay"}
- if(!AUTO||S.step<0||(S.step==15&&S.k==S.slides.length-1))return;
+ if(!AUTO||S.step<0||judging()||(S.step==15&&S.k==S.slides.length-1))return;
  const last=S.slides.length-1;
  if(S.k<last&&(ROW.includes(S.step)||S.step==15)){TM=setTimeout(go,S.step<15?(S.slides[S.k].text?3200:1800):(S.k==S.in.length-2?7000:4500));return}
  if(!document.querySelectorAll)return;
@@ -210,12 +220,15 @@ function render(){
  if(ROW.includes(S.step)&&S.k<end){app.innerHTML=`<h1>${S.title}</h1><div class="row">${S.slides.slice(0,S.k+1).map((x,n)=>face(x.i,/^Favorite/.test(x.label)?x.label:'',n==S.k?'new':'')).join('')}</div><p class="say">${S.slides[S.k].text}</p>${tools}`;const el=document.querySelector&&document.querySelector(".face.new");if(el)el.scrollIntoView({block:"nearest"});return}
  if(S.step==15&&S.k<end){const n=S.in.length,done2=S.k==n-1,risen=S.in.filter((_,p)=>done2||p>=n-S.k);
   const lab=p=>p?ord(p)+" runner-up":"Winner",title=done2?"Your new queen":S.k==0?`Your Top ${n}`:S.k==n-2?"The final two":lab(n-S.k);
+  if(S.k==n-2){app.innerHTML=`<h1>The final two</h1><p class="say">One will be crowned. One will be first runner-up.</p><div class="duel">${chip(S.pool2=Math.min(S.in[0],S.in[1]))}<b>VS</b>${chip(Math.max(S.in[0],S.in[1]))}</div>${tools}`;return}
   app.innerHTML=`<h1>${title}</h1><div class="row up">${risen.map(i=>chip(i,lab(S.in.indexOf(i)),done2&&i==S.in[0]?'queen':'')).join('')}</div><div class="row pool big">${[...S.in].sort((a,b)=>a-b).filter(i=>!risen.includes(i)).map(i=>chip(i)).join('')}</div>${tools}`;
   if(done2)setTimeout(party,1200);return}
  if(S.step<15&&!(ROW.includes(S.step)&&S.k<S.slides.length-1)){const g=S.slides[S.k],cards=ROW.includes(S.step)?[]:S.slides.slice(0,-1);
   app.innerHTML=`<div class="prog" style="width:${(S.step+1)/STEPS.length*100}%"></div><h1>${S.title}</h1><button class="alt" onclick="summary()">Placement summary</button><button class="alt" onclick="restart()">Restart</button>
   <div class="feed">${cards.map(x=>{const p=DATA[x.i];return`<div class="card">${p.photo?`<img src="${p.photo}" alt="" loading="lazy">`:''}<h2>${x.label?x.label+"<br>":""}${p.country}</h2><p>${p.name}</p><p>${x.text}</p></div>`}).join('')}</div>
   ${S.slides.some(x=>x.text)?`<details><summary>Read the reviews</summary>${S.slides.filter(x=>x.text).map(x=>`<p class="say">${x.text}</p>`).join("")}</details>`:""}<div id="res">${g.groups.map(([t,ids,labels,cls])=>`<h2>${t}</h2><div class="row">${ids.map((i,k)=>face(i,labels&&labels[k],cls)).join('')}</div>`).join('')}</div>${nav}`;return}
+ if(judging()){const m=(S.my||{})[S.step]||{};
+  app.innerHTML=`<h1>${S.title}</h1><p class="say">You are Judge 10. Give each contestant a score.</p><button class="alt" onclick="summary()">Placement summary</button><button class="alt" onclick="restart()">Restart</button><div class="feed">${S.slides.filter(x=>!x.groups).map(x=>{const p=DATA[x.i];return`<div class="card">${p.photo?`<img src="${p.photo}" alt="">`:''}<h2>${p.country}</h2><p>${p.name}</p><p>${x.text}</p><div class="nums">${[1,2,3,4,5,6,7,8,9,10].map(v=>`<button data-v="${x.i}" class="${m[x.i]==v?'':'alt'}" onclick="vote(${x.i},${v})">${v}</button>`).join('')}</div></div>`}).join('')}</div><p id="warn" class="say"></p><button onclick="submit()">Submit scores</button>`;return}
  const extra=`<div><button class="alt" onclick="summary()">Placement summary</button></div>`;
  if(c.groups){app.innerHTML=extra+`<h1>${c.title}</h1>${c.groups.map(([g,ids,labels,cls])=>`<h2>${g}</h2><div class="row">${ids.map((i,k)=>face(i,labels&&labels[k],cls)).join('')}</div>`).join('')}${nav}`;scrollTo(0,0);return}
  app.innerHTML=`<div class="prog" style="width:${(S.step+(S.k+1)/S.slides.length)/STEPS.length*100}%"></div><h1>${S.title}</h1><div class="card ${ANN.includes(S.step)||S.step==15?'sus':''} ${c.label=='Your new queen'?'win':''}">${d.photo?`<img src="${d.photo}" alt="">`:''}<h2>${c.label?c.label+"<br>":""}${d.country}</h2><p>${d.name}</p><p>${c.text}</p></div>
