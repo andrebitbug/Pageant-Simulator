@@ -66,7 +66,7 @@ const styles={ // [walk, body, gown walk, gown, personality, beauty]
 const roll=([a,b])=>a+Math.random()*(b-a), avg=(...n)=>n.reduce((a,b)=>a+b)/n.length;
 
 const BASE={"Front runner":[8,10],"Contender":[7,9],"Dark horse":[6,8],"Unnoticed":[5,7],"Clapper":[3,5]};
-const KEY="pageant-v16",any=a=>a[Math.random()*a.length|0],mix=a=>[...a].sort(()=>Math.random()-.5);
+const KEY="pageant-v17",any=a=>a[Math.random()*a.length|0],mix=a=>[...a].sort(()=>Math.random()-.5);
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 S=S||fresh({});
 function fresh(status){return{step:-1,k:0,status,in:DATA.map((_,i)=>i),cov:{},score:{},slides:[],title:""}}
@@ -121,7 +121,7 @@ function perform(bank,k,extra){return mix(S.in).map(i=>{const v=avg(skill(i,k),s
 function announce(n){let all=best(S.score,S.in);const f=CFG.fav===""?-1:+CFG.fav,x=CFG.snub===""?-1:+CFG.snub;
  if(x>=0&&x!=f&&n==F()[0])all=[...all.filter(i=>i!=x),x];
  if(CFG.mode=="crown"&&all.indexOf(f)>=n){all=all.filter(i=>i!=f);all.splice(n-1,0,f)}
- const gone=all.slice(n);S.pool=[...all].sort((a,b)=>a-b);S.in=all.slice(0,n);(S.tops=S.tops||{})[n]=[...S.in];return[...mix(S.in).map((i,k)=>slide(i,"",`Top ${n}: ${k+1} of ${n}`)),{title:`Top ${n} placements`,groups:[["Remaining contestants",mix(S.in)],["Eliminated",gone,gone.map((_,k)=>ord(n+1+k)),"out"]]}]}
+ const gone=all.slice(n);S.pool=[...all].sort((a,b)=>a-b);S.in=all.slice(0,n);(S.tops=S.tops||{})[n]=[...S.in];return[slide(S.in[0],""),...mix(S.in).map((i,k)=>slide(i,"",`Top ${n}: ${k+1} of ${n}`)),{title:`Top ${n} placements`,groups:[["Remaining contestants",mix(S.in)],["Eliminated",gone,gone.map((_,k)=>ord(n+1+k)),"out"]]}]}
 const STEPS=[
 ["Coverage favorites",()=>{DATA.forEach((_,i)=>S.cov[i]=roll(BASE[stat(i)]));day(0);day(1);day(2);return favs()}],
 ["Early favorites",favs],
@@ -140,7 +140,7 @@ const STEPS=[
 ["Announcing the Top 3",()=>announce(F()[3])],
 ["Final question",()=>{const q=any(REV.questions);return perform("final",4,()=>`Question: ${q} \u2014 `)}],
 ["Crowning moment",()=>{S.in=best(S.score,S.in);const f=+CFG.fav;if(CFG.fav!==""&&CFG.mode=="crown"&&S.in.includes(f)){S.score[f]=S.score[S.in[0]]+.001;S.in=[f,...S.in.filter(i=>i!=f)]}
- awards();const [a,b,c]=S.in,C=cuts().reverse(),T=S.tops;return[slide(S.in[0],""),...S.in.slice(2).reverse().map(i=>slide(i,"")),slide(S.in[0],""),
+ awards();const [a,b,c]=S.in,C=cuts().reverse(),T=S.tops;return[slide(S.in[0],""),...S.in.slice(2).reverse().map(i=>slide(i,"")),slide(S.in[0],""),slide(S.in[0],""),
  {title:"Final placements",groups:[["Winner",[a]],["1st runner-up",[b]],["2nd runner-up",[c]],...S.in.slice(3).map((i,k)=>[`${k+3}${k?"th":"rd"} runner-up`,[i]]),...C.map(([n],k)=>[`Top ${n}`,T[n].filter(i=>!(k?T[C[k-1][0]]:S.in).includes(i))]),...S.awards.map(([t,i])=>[t,[i]])]}]}]];
 const FORMATS={classic:["Classic: Top 15, 10, 5, 3",[15,10,5,3]],mu25:["Miss Universe 2024–2025: Top 30, 12, 5",[30,12,5,0]],mu23:["Miss Universe 2018 and 2023: Top 20, 10, 5, 3",[20,10,5,3]],mu22:["Miss Universe 2022: Top 16, 5, 3",[16,0,5,3]]};
 const AWARDS=["Miss Congeniality","Miss Photogenic","Best National Costume","Best in Swimsuit","Best in Evening Gown"];
@@ -177,7 +177,7 @@ function summary(t){stop();TAB=t||TAB;const C=cuts(),fin=done(15),all=[...DATA.k
   C.forEach(([n,s],j)=>{if(done(s))cols.push([`Top ${n}`,i=>S.tops[n].includes(i)?['Y','In']:(!j||S.tops[C[j-1][0]].includes(i))?['X','Out']:['','']])});
   if(fin)cols.push(['Result',i=>{const p=S.in.indexOf(i);return p==0?['W','Winner']:p>0?['R',p+(['st','nd','rd'][p-1]||'th')+' runner-up']:['','']}])}
  if(TAB=="Scores"&&done(5)){['Swimsuit','Gown','Interview','Prelim score'].forEach((n,k)=>cols.push([n,i=>['',S.cat[i][k].toFixed(3)]]));
-  C.forEach(([n,s])=>{if(done(s))cols.push([`Top ${n} cut`,i=>{const v=S.hist[s][i];return[S.tops[n].includes(i)?'Y':'',v!=null&&(S.tops[n].includes(i)||n==C[0][0])?v.toFixed(3):'']}])})}
+  C.forEach(([n,s])=>{if(done(s))cols.push([`Top ${n} cut`,i=>{const v=S.hist[s][i];return[S.tops[n].includes(i)?'Y':'',v!=null&&(n==C[0][0]||S.tops[C[C.findIndex(c=>c[0]==n)-1][0]].includes(i))?v.toFixed(3):'']}])})}
  if(TAB=="Scores")[[8,'Swimsuit'],[10,'Gown'],[12,'Q&A'],[14,'Final question']].forEach(([s,n])=>{if((S.voted||{})[s])cols.push([`Your ${n} score`,i=>['',S.my[s][i]||'']])});
  let body=`<div class="wrap"><table><tr><th>Rank</th><th>Contestant</th>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr>${order.map((i,n)=>`<tr><td>${done(5)?n+1:'-'}</td><td class="who">${DATA[i].photo?`<img src="${DATA[i].photo}" alt="" loading="lazy">`:''}<b>${DATA[i].country}</b><br><small>${DATA[i].name}, ${stat(i)}</small></td>${cols.map(([,f])=>{const[k,t]=f(i);return`<td class="${k}">${t}</td>`}).join('')}</tr>`).join('')}</table></div>`;
  if(TAB=="Awards")body=fin&&S.awards.length?`<div class="row">${S.awards.map(([a,i])=>face(i,a)).join('')}</div>`:'<p>Awards are revealed at the crowning.</p>';
@@ -192,9 +192,9 @@ function standings(){const s=S.step,o=s<5?S.cov:S.score,r=best(o,S.in),n=s<7?10:
 let AUTO=true,TM,IV;
 function stop(){clearTimeout(TM);clearInterval(IV)}
 function play(){stop();const b=document.getElementById&&document.getElementById("auto");if(b){b.hidden=S.step<0;b.textContent=AUTO?"Pause":"Autoplay"}
- if(!AUTO||S.step<0||judging()||(S.step==15&&S.k==S.slides.length-1))return;
+ if(!AUTO||S.step<0||judging()||(S.step==15&&S.k==S.in.length-1)||(S.step==15&&S.k==S.slides.length-1))return;
  const last=S.slides.length-1;
- if(S.k<last&&(ROW.includes(S.step)||S.step==15)){TM=setTimeout(go,S.step<15?(S.slides[S.k].text?3200:1800):(S.k==S.in.length-2?7000:4500));return}
+ if(S.k<last&&(ROW.includes(S.step)||S.step==15)){TM=setTimeout(go,S.step<15?(S.slides[S.k].text?3200:1800):4500);return}
  if(!document.querySelectorAll)return;
  const cards=[...document.querySelectorAll(".feed .card")],res=document.getElementById("res");
  const size=Math.max(1,Math.min(4,Math.floor(innerWidth/260)));let n=0;
@@ -215,12 +215,12 @@ function render(){
  const nav=`<button onclick="go()">${!last?'Next':S.step==STEPS.length-1?'New season':'Continue to '+name(skip0(S.step+1))}</button>`;
  const end=S.slides.length-1,tools=`<div>${S.k<end?nav:''}<button class="alt" onclick="skip()">Skip this part</button><button class="alt" onclick="summary()">Placement summary</button></div>`;
  const chip=(i,label,cls)=>`<div data-i="${i}" class="chip ${cls||''}">${face(i,label)}</div>`;
- if(ANN.includes(S.step)&&S.k<end){const up=S.slides.slice(0,S.k+1).map(x=>x.i),n=F()[ANN.indexOf(S.step)];
+ if(ANN.includes(S.step)&&S.k<end){const up=S.slides.slice(1,S.k+1).map(x=>x.i),n=F()[ANN.indexOf(S.step)];
   app.innerHTML=`<h1>Top ${n}</h1>${tools}<div class="row up">${up.map((i,k)=>chip(i,'',k==S.k?'fresh':'')).join('')}</div><h2>Still waiting</h2><div class="row pool">${S.pool.filter(i=>!up.includes(i)).map(i=>chip(i)).join('')}</div>`;return}
  if(ROW.includes(S.step)&&S.k<end){app.innerHTML=`<h1>${S.title}</h1><div class="row">${S.slides.slice(0,S.k+1).map((x,n)=>face(x.i,/^Favorite/.test(x.label)?x.label:'',n==S.k?'new':'')).join('')}</div><p class="say">${S.slides[S.k].text}</p>${tools}`;const el=document.querySelector&&document.querySelector(".face.new");if(el)el.scrollIntoView({block:"nearest"});return}
- if(S.step==15&&S.k<end){const n=S.in.length,done2=S.k==n-1,risen=S.in.filter((_,p)=>done2||p>=n-S.k);
-  const lab=p=>p?ord(p)+" runner-up":"Winner",title=done2?"Your new queen":S.k==0?`Your Top ${n}`:S.k==n-2?"The final two":lab(n-S.k);
-  if(S.k==n-2){app.innerHTML=`<h1>The final two</h1><p class="say">One will be crowned. One will be first runner-up.</p><div class="duel">${chip(S.pool2=Math.min(S.in[0],S.in[1]))}<b>VS</b>${chip(Math.max(S.in[0],S.in[1]))}</div>${tools}`;return}
+ if(S.step==15&&S.k<end){const n=S.in.length,done2=S.k==n,risen=S.in.filter((_,p)=>done2||p>=n-S.k);
+  const lab=p=>p?ord(p)+" runner-up":"Winner",title=done2?"Your new queen":S.k==0?`Your Top ${n}`:lab(n-S.k);
+  if(S.k==n-1){app.innerHTML=`<h1>The final two</h1><p class="say">So, who will be the next Miss Universe?</p><div class="duel">${chip(S.pool2=Math.min(S.in[0],S.in[1]))}<b>VS</b>${chip(Math.max(S.in[0],S.in[1]))}</div>${tools}`;return}
   app.innerHTML=`<h1>${title}</h1><div class="row up">${risen.map(i=>chip(i,lab(S.in.indexOf(i)),done2&&i==S.in[0]?'queen':'')).join('')}</div><div class="row pool big">${[...S.in].sort((a,b)=>a-b).filter(i=>!risen.includes(i)).map(i=>chip(i)).join('')}</div>${tools}`;
   if(done2)setTimeout(party,1200);return}
  if(S.step<15&&!(ROW.includes(S.step)&&S.k<S.slides.length-1)){const g=S.slides[S.k],cards=ROW.includes(S.step)?[]:S.slides.slice(0,-1);
